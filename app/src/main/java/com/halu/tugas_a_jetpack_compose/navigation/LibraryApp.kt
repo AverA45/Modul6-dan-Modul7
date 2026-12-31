@@ -28,15 +28,36 @@ import com.halu.tugas_a_jetpack_compose.ui.FavoritesScreen
 import com.halu.tugas_a_jetpack_compose.ui.HomeScreen
 import com.halu.tugas_a_jetpack_compose.viewmodel.LibraryViewModel
 import com.halu.tugas_a_jetpack_compose.viewmodel.LibraryViewModelFactory
+import com.halu.tugas_a_jetpack_compose.data.remote.RemoteCatalogRepository
+import com.halu.tugas_a_jetpack_compose.ui.OnlineCatalogScreen
+import com.halu.tugas_a_jetpack_compose.ui.OnlineBookDetailScreen
+import com.halu.tugas_a_jetpack_compose.viewmodel.OnlineCatalogViewModel
+import com.halu.tugas_a_jetpack_compose.viewmodel.OnlineCatalogViewModelFactory
 
 private const val HOME = "home"
 private const val CATALOG = "catalog"
 private const val FAVORITES = "favorites"
 private const val DETAIL = "detail/{bookId}"
 private const val FORM = "form?bookId={bookId}"
+private const val ONLINE = "online"
+private const val ONLINE_DETAIL = "online-detail/{workId}"
 
 private data class MainTab(
     val route: String, val label: String, val marker: String
+)
+
+/* mainTabs lama
+private val mainTabs = listOf(
+    MainTab(HOME, "Beranda", "B"),
+    MainTab(CATALOG, "Katalog", "K"),
+    MainTab(FAVORITES, "Favorit", "F")
+) */
+
+private val mainTabs = listOf(
+    MainTab(HOME, "Beranda", "B"),
+    MainTab(CATALOG, "Katalog", "K"),
+    MainTab(FAVORITES, "Favorit", "F"),
+    MainTab(ONLINE, "Online", "O")
 )
 
 
@@ -54,6 +75,11 @@ fun LibraryApp() {
         LibraryViewModelFactory(repository)
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val remoteRepository = remember { RemoteCatalogRepository.create() }
+    val onlineVm: OnlineCatalogViewModel = viewModel(
+        factory = OnlineCatalogViewModelFactory(remoteRepository)
+    )
+    val onlineState by onlineVm.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -121,6 +147,24 @@ fun LibraryApp() {
                     onRemoveFavorite = vm::toggleFavorite
                 )
             }
+            composable(ONLINE) {
+                OnlineCatalogScreen(
+                    state = onlineState,
+                    onQueryChange = onlineVm::updateQuery,
+                    onSearch = onlineVm::searchBooks,
+                    onBookClick = { navController.navigate("online-detail/$it") }
+                )
+            }
+            composable(ONLINE_DETAIL, arguments = listOf(navArgument("workId") {
+                type = NavType.StringType
+            })) { entry ->
+                val workId = entry.arguments?.getString("workId")
+                val selected = onlineState.books.firstOrNull { it.workId == workId }
+                OnlineBookDetailScreen(
+                    book = selected,
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable(
                 route = DETAIL,
                 arguments = listOf(navArgument("bookId") { type = NavType.StringType })
@@ -165,10 +209,4 @@ fun LibraryApp() {
         }
     }
 }
-
-private val mainTabs = listOf(
-    MainTab(HOME, "Beranda", "B"),
-    MainTab(CATALOG, "Katalog", "K"),
-    MainTab(FAVORITES, "Favorit", "F")
-)
 
